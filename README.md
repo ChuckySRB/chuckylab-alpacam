@@ -2,7 +2,8 @@
 
 AlpaCam is a self-hosted, read-only dashboard for one Linux server. It serves the interface, fonts, icons, and API from one port. Collectors run independently of browser requests and keep recent observations in SQLite.
 
-**ChuckyLab Infrastructure Gadget #001**  
+**ChuckyLab Infrastructure Gadget #001**
+
 *Every worldline needs an observer.*
 
 ## What it shows
