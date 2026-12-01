@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.ruff_cache/
+.pytest_cache/
+*.py[cod]
+*.sqlite*
+*.db*
+.env*
+config.toml
+*.local.toml
+node_modules/
+dist/
+.coverage
