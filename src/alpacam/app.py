@@ -2,6 +2,7 @@
 
 import asyncio
 import ipaddress
+import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -145,6 +146,7 @@ def create_app(config: Config) -> FastAPI:
 
 
 def main() -> None:
+    os.umask(0o077)
     config = load_config()
     uvicorn.run(
         create_app(config),
@@ -155,3 +157,7 @@ def main() -> None:
         server_header=False,
         ws="none",
     )
+
+
+if __name__ == "__main__":
+    main()

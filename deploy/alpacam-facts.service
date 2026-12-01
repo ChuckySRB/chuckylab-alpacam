@@ -1,0 +1,20 @@
+[Unit]
+Description=Collect read-only firewall, socket and Docker facts for AlpaCam
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/alpacam-host-facts
+Group=alpacam
+RuntimeDirectory=alpacam-facts
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+TimeoutStartSec=40

@@ -12,7 +12,7 @@ from alpacam.collectors.logs import WebCollector
 from alpacam.collectors.network import NetworkCollector
 from alpacam.collectors.ports import SocketRow, collect_ports, socket_row
 from alpacam.collectors.security import SecurityCollector
-from alpacam.collectors.services import ServicesCollector
+from alpacam.collectors.services import ContainerRates, ServicesCollector
 from alpacam.collectors.system import SystemCollector
 from alpacam.config import Config
 from alpacam.store import Store
@@ -43,6 +43,7 @@ class Runtime:
         self.system = SystemCollector(config)
         self.network = NetworkCollector(config)
         self.services = ServicesCollector(config)
+        self.container_rates = ContainerRates()
         self.web = WebCollector(config, self.store)
         self.security = SecurityCollector(config, self.store)
         self.state: dict[str, Any] = {}
@@ -67,7 +68,9 @@ class Runtime:
 
     def inventory(self) -> None:
         facts = read_facts(self.config.facts_file)
-        containers = {f"docker:{item['id']}": item for item in facts.get("containers") or []}
+        containers = self.container_rates.update(
+            facts.get("containers") or [], facts.get("updated_at", 0)
+        )
         rows, owners = self.services.collect(containers)
         now = int(time.time())
         self.store.samples(
@@ -83,6 +86,10 @@ class Runtime:
         rows = collect_ports(self.owners)
         facts = read_facts(self.config.facts_file)
         existing = {row["key"]: row for row in rows if row["listening"]}
+        for key, owner in (facts.get("listeners") or {}).items():
+            if (row := existing.get(key)) and row["pid"] is None:
+                pid = owner["pid"]
+                row.update(pid=pid, process=owner["process"], service=self.owners.get(pid))
         for publication in facts.get("publications") or []:
             row = socket_row(
                 publication["protocol"],
@@ -99,7 +106,7 @@ class Runtime:
             else:
                 rows.append(row)
                 existing[row["key"]] = row
-        confirmations = facts.get("reachability") or {}
+        confirmations = self.config.reachability
         now = int(time.time())
         first = self.store.port_times(list(existing), now)
         for row in rows:

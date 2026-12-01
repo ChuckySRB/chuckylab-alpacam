@@ -1,0 +1,56 @@
+# Copy to config.toml for local runs or /etc/alpacam/config.toml for systemd.
+mounts = ["/"]
+# interfaces = ["enp3s0"]
+# auth_log = "/var/log/auth.log"
+# facts_file = "/run/alpacam-facts/facts.json"
+# proxy_routes = ["app.example.test → private origin"]
+
+[server]
+bind = "127.0.0.1"
+port = 8765
+allowed_networks = ["127.0.0.0/8", "::1/128"]
+allowed_hosts = ["localhost", "127.0.0.1", "::1"]
+database = "alpacam.sqlite3" # use /var/lib/alpacam/alpacam.sqlite3 for systemd
+frontend = "frontend/dist"
+
+[intervals]
+system = 3
+network = 3
+services = 12
+ports = 12
+web = 10
+security = 30
+
+[retention]
+raw_hours = 24
+history_days = 30
+web_days = 30
+
+[rules]
+cpu_percent = 95
+ram_percent = 92
+disk_percent = 90
+temperature_c = 85
+network_spike_bytes_per_second = 62500000
+http_requests_per_client_10m = 600
+ssh_failed_10m = 20
+consecutive_samples = 2
+
+# [services."systemd:nginx.service"]
+# name = "Nginx"
+# group = "Web"
+# urls = ["https://app.example.test"]
+# expected = true
+
+# [sites.example]
+# name = "Example"
+# domain = "app.example.test"
+# log = "/var/log/nginx/example.access.log"
+# format = "combined"
+# count_visitors = true
+# probe = "http://127.0.0.1/"
+# probe_host = "app.example.test"
+
+# Reachability observations supplied by the operator, after verifying access.
+# [reachability]
+# "tcp:192.168.1.10:443" = "Confirmed LAN"

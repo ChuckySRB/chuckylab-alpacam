@@ -14,7 +14,7 @@ class SecurityCollector:
         self.config = config
         self.store = store
         self.streaks: dict[str, int] = {}
-        self.observed_active: set[str] = set()
+        self.observed_active: dict[str, str] = {}
 
     def collect(
         self,
@@ -50,14 +50,18 @@ class SecurityCollector:
                 alerts.append(
                     (f"http:{site}", "Warning", f"{site}: {count} requests from one address")
                 )
+        observed = set()
         for service in services:
             key, status = str(service["id"]), service["status"]
-            if status in ("running", "active"):
-                self.observed_active.add(key)
-            if (status == "failed" and key in self.observed_active) or (
-                service["expected"] and status not in ("running", "active")
-            ):
+            observed.add(key)
+            active = status in ("running", "active", "reloading")
+            if active and service["kind"] != "process" and service["processes"]:
+                self.observed_active[key] = str(service["name"])
+            if not active and (key in self.observed_active or service["expected"]):
                 alerts.append((f"service:{key}", "Warning", f"{service['name']} is {status}"))
+        for key, name in self.observed_active.items():
+            if key not in observed:
+                alerts.append((f"service:{key}", "Warning", f"{name} is no longer observed"))
         for port in ports:
             if port["new"]:
                 alerts.append(
@@ -73,6 +77,6 @@ class SecurityCollector:
             "ssh_24h": self.store.ssh_summary((now - 86400) // 60 * 60),
             "firewall": facts.get("firewall"),
             "blocked_ips": facts.get("blocked_ips"),
-            "proxy": facts.get("proxy"),
+            "proxy": self.config.proxy_routes,
             "alerts": self.store.alerts(),
         }

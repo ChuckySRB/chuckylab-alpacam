@@ -90,7 +90,10 @@ def read_batch(
         offset = cursor[2]
     elif cursor and cursor[:2] != identity:
         for rotated in sorted(path.parent.glob(path.name + ".*")):
-            info = rotated.stat()
+            try:
+                info = rotated.stat()
+            except FileNotFoundError:
+                continue
             if (info.st_dev, info.st_ino) == cursor[:2] and info.st_size > cursor[2]:
                 return read_batch(rotated, cursor)
     lines = []

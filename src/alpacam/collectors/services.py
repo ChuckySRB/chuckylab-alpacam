@@ -1,18 +1,33 @@
 """Discover services with Linux cgroups, systemd, and process ancestry."""
 
+import hashlib
 import re
 import subprocess
 import time
 from collections import defaultdict
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import psutil
 
+from alpacam.collectors.network import counter_rate
 from alpacam.config import Config, ServiceOverride
 
 DOCKER = re.compile(r"(?:^|/)(?:docker-|docker/)([0-9a-f]{64})(?:\.scope)?(?:/|$)")
 SUPERVISORS = {"systemd", "init", "bash", "sh", "dash", "zsh", "fish", "sshd", "tmux", "sudo"}
+GENERIC_BINARIES = {
+    "bash",
+    "busybox",
+    "deno",
+    "dotnet",
+    "java",
+    "node",
+    "perl",
+    "php",
+    "ruby",
+    "sh",
+}
 
 
 @dataclass
@@ -24,6 +39,8 @@ class Process:
     cpu: float | None
     rss: int | None
     cgroup: str | None
+    binary: str | None = None
+    uid: int | None = None
 
 
 def classify_cgroup(path: str | None) -> tuple[str, str] | None:
@@ -55,6 +72,15 @@ def process_identity(process: Process, processes: dict[int, Process]) -> tuple[s
         root = parent
         if assigned := classify_cgroup(root.cgroup):
             return assigned
+    binary_name = Path(root.binary).name if root.binary else ""
+    if (
+        root.binary
+        and root.uid is not None
+        and binary_name not in GENERIC_BINARIES
+        and not binary_name.startswith(("python", "luajit"))
+    ):
+        binary_id = hashlib.blake2s(root.binary.encode(), digest_size=5).hexdigest()
+        return f"process:{binary_name}:{root.uid}:{binary_id}", None
     return f"process:{root.name}:{root.pid}", None
 
 
@@ -100,7 +126,17 @@ class ServicesCollector:
     def inventory(self) -> dict[int, Process]:
         processes = {}
         for process in psutil.process_iter(
-            ["pid", "ppid", "name", "create_time", "cpu_times", "memory_info", "status"]
+            [
+                "pid",
+                "ppid",
+                "name",
+                "create_time",
+                "cpu_times",
+                "memory_info",
+                "status",
+                "exe",
+                "uids",
+            ]
         ):
             info = process.info
             if info["status"] == psutil.STATUS_ZOMBIE or not info["name"]:
@@ -118,6 +154,8 @@ class ServicesCollector:
                 cpu.user + cpu.system if cpu else None,
                 mem.rss if mem else None,
                 group,
+                info["exe"],
+                info["uids"].real if info["uids"] else None,
             )
         return processes
 
@@ -186,6 +224,13 @@ class ServicesCollector:
             since = min(
                 (item.started for item in members if item.started is not None), default=None
             )
+            if container.get("status") == "running":
+                stamp = container.get("started_at")
+                if isinstance(stamp, str):
+                    try:
+                        since = datetime.fromisoformat(stamp).timestamp()
+                    except (ValueError, OverflowError):
+                        pass
             status = (
                 statuses.get(key)
                 or container.get("status")
@@ -214,3 +259,34 @@ class ServicesCollector:
         self.cgroup_cpu = current_cpu
         self.last = started
         return rows, owners
+
+
+class ContainerRates:
+    def __init__(self):
+        self.at = 0
+        self.previous: dict[str, tuple[object, int, int]] = {}
+        self.rates: dict[str, tuple[float | None, float | None]] = {}
+
+    def update(self, containers: list[dict], at: int) -> dict:
+        if at != self.at:
+            current = {
+                item["id"]: (item["netns"], *item["traffic"])
+                for item in containers
+                if item.get("netns") and item.get("traffic")
+            }
+            self.rates = {}
+            for key, (namespace, rx, tx) in current.items():
+                prior = self.previous.get(key)
+                if prior and namespace == prior[0]:
+                    self.rates[key] = (
+                        counter_rate(rx, prior[1], at - self.at),
+                        counter_rate(tx, prior[2], at - self.at),
+                    )
+            self.previous, self.at = current, at
+        return {
+            f"docker:{item['id']}": {
+                **item,
+                **dict(zip(("rx", "tx"), self.rates.get(item["id"], (None, None)), strict=True)),
+            }
+            for item in containers
+        }

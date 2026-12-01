@@ -1,0 +1,31 @@
+[Unit]
+Description=AlpaCam — ChuckyLab Observation System
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=alpacam
+Group=alpacam
+Environment=ALPACAM_CONFIG=/etc/alpacam/config.toml
+WorkingDirectory=/opt/alpacam
+ExecStart=/opt/alpacam/.venv/bin/python -m alpacam.app
+Restart=on-failure
+RestartSec=10
+StateDirectory=alpacam
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+InaccessiblePaths=-/run/docker.sock
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

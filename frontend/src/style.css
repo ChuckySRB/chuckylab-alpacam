@@ -140,6 +140,7 @@ td small { display: block; font: .68rem var(--mono); color: var(--muted); margin
 .table-link:hover, .inline-link, .site-links a { color: var(--mint); }
 .inline-link { display: block; }
 .mono { font: .79rem var(--mono); }
+td.mono { overflow-wrap: normal; }
 .protocol { text-transform: uppercase; }
 .muted { color: var(--muted); }
 .empty { padding: 23px 17px; min-height: 72px; color: var(--muted); display: flex; align-items: center; gap: 8px; font-size: .87rem; }

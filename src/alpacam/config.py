@@ -4,6 +4,7 @@ import ipaddress
 import os
 import tomllib
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -163,6 +164,8 @@ class Config(Options):
     sites: dict[str, Site] = {}
     facts_file: Path | None = None
     auth_log: Path | None = None
+    proxy_routes: list[str] = []
+    reachability: dict[str, Literal["Confirmed LAN", "Confirmed public"]] = {}
 
     @model_validator(mode="after")
     def validate_sources(self) -> "Config":
